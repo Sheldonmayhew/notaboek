@@ -175,7 +175,7 @@ async function moveEntry(from: string, to: string): Promise<void> {
 }
 
 const api: NotaboekApi = {
-  capabilities: { localFiles: false, windowKeys: false, sync: true },
+  capabilities: { localFiles: false, windowKeys: false, sync: true, updates: false },
 
   async getSession() {
     await restoreUnsaved()
@@ -389,6 +389,12 @@ const api: NotaboekApi = {
   noteTableContext: () => undefined,
   onTableAction: () => () => undefined,
   onFileWaiting: () => () => undefined,
+
+  // A web page is always the latest version.
+  getUpdateStatus: async () => ({ enabled: false, version: '', ready: null }),
+  onUpdateStatus: () => () => undefined,
+  setAutoUpdate: async () => undefined,
+  installUpdate: () => undefined,
 
   onFilesChanged(listener) {
     fileListeners.add(listener)

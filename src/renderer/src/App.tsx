@@ -1,7 +1,7 @@
 import type { Editor } from '@tiptap/react'
 import { FilePlus2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { BinarySnapshot, FileSnapshot, Opened, SyncStatus } from '../../shared/api'
+import type { BinarySnapshot, FileSnapshot, Opened, SyncStatus, UpdateStatus } from '../../shared/api'
 import { OPENABLE_FILE, documentKindOf } from '../../shared/fileTypes'
 import { AccountDialog } from './components/AccountDialog'
 import { DocumentView } from './components/DocumentView'
@@ -42,6 +42,8 @@ const isUnder = (path: string | null, target: string) =>
 
 let nextPageId = 1
 
+const RELEASES = 'https://github.com/Sheldonmayhew/notaboek/releases/tag/v'
+
 // Below this width the sidebar would leave the page too little room to read.
 const narrowWindow = window.matchMedia('(max-width: 780px)')
 
@@ -79,6 +81,8 @@ export function App() {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const [searchRequest, setSearchRequest] = useState(0)
   const [exported, setExported] = useState<string | null>(null)
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null)
+  const [updateDismissed, setUpdateDismissed] = useState(false)
 
   // Work that finishes after a render needs the latest tabs, not the ones it
   // started with, so these hold the truth and the state above only draws it.
@@ -333,6 +337,22 @@ export function App() {
   }, [applyOpened, canLeaveAll, loadPage, showTab, writeTabs])
 
   useEffect(() => api.onSyncStatus(setSyncStatus), [])
+
+  useEffect(() => {
+    if (!api.capabilities.updates) return
+    void api.getUpdateStatus().then(setUpdateStatus)
+    return api.onUpdateStatus(setUpdateStatus)
+  }, [])
+
+  // The installer closes Notaboek straight away, so every page is saved first.
+  const restartToUpdate = async () => {
+    if (await canLeaveAll()) api.installUpdate()
+  }
+
+  const setAutoUpdate = (on: boolean) => {
+    setUpdateStatus((status) => status && { ...status, enabled: on })
+    void api.setAutoUpdate(on).catch((error) => setErrorText(friendlyError(error)))
+  }
 
   useEffect(() => {
     const flush = (event: BeforeUnloadEvent) => {
@@ -911,9 +931,11 @@ export function App() {
           kind={shownDocument?.kind ?? 'page'}
           status={status}
           prefs={prefs}
+          updates={updateStatus}
           sourceMode={active?.sourceText != null}
           sidebarVisible={sidebarVisible}
           onPrefs={setPrefs}
+          onAutoUpdate={setAutoUpdate}
           onExpandSidebar={toggleSidebar}
           onToggleSource={() => void toggleSource()}
           onFind={() => active?.live.view.current?.openFind()}
@@ -991,6 +1013,23 @@ export function App() {
               Show in File Explorer
             </button>
             <button type="button" onClick={() => setExported(null)}>
+              Dismiss
+            </button>
+          </div>
+        )}
+        {updateStatus?.ready && !updateDismissed && (
+          <div className="banner banner-notice" role="status">
+            <span>
+              Notaboek {updateStatus.ready} is ready.
+              {updateStatus.enabled && ' It installs when you close Notaboek.'}
+            </span>
+            <button type="button" onClick={() => void restartToUpdate()}>
+              Restart now
+            </button>
+            <button type="button" onClick={() => api.openExternal(`${RELEASES}${updateStatus.ready}`)}>
+              What's new
+            </button>
+            <button type="button" onClick={() => setUpdateDismissed(true)}>
               Dismiss
             </button>
           </div>

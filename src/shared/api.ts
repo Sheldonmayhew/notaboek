@@ -64,12 +64,23 @@ export interface SyncStatus {
   missing?: number
 }
 
+export interface UpdateStatus {
+  // Whether Notaboek looks for new versions by itself.
+  enabled: boolean
+  // The version running now.
+  version: string
+  // A newer version, downloaded and waiting to install when Notaboek closes.
+  ready: string | null
+}
+
 export interface Capabilities {
   // Real folders and files: open dialogs, File Explorer and the like.
   localFiles: boolean
   // Keys that only make sense in a window of its own, such as F11 and zoom.
   windowKeys: boolean
   sync: boolean
+  // Only an installed copy of the desktop app updates itself.
+  updates: boolean
 }
 
 export interface Session {
@@ -96,6 +107,11 @@ export interface NotaboekApi {
   signOut(): Promise<void>
   syncNow(): Promise<void>
   resolvePausedSync(acceptDeletions: boolean): Promise<void>
+  getUpdateStatus(): Promise<UpdateStatus>
+  onUpdateStatus(listener: (status: UpdateStatus) => void): () => void
+  setAutoUpdate(on: boolean): Promise<void>
+  // Quits and installs the version that's ready. Every page must be saved first.
+  installUpdate(): void
   getSession(): Promise<Session>
   openFolder(): Promise<Opened | null>
   openFile(): Promise<Opened | null>

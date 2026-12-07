@@ -8,11 +8,13 @@ import {
   Moon,
   MoreHorizontal,
   Printer,
+  RefreshCw,
   Search,
   Sun,
   Type
 } from 'lucide-react'
 import { useRef, useState } from 'react'
+import type { UpdateStatus } from '../../../shared/api'
 import type { DocumentKind } from '../../../shared/fileTypes'
 import type { SaveStatus } from '../doc/saveSession'
 import { api, baseName, relativeTo, stripExtension } from '../platform'
@@ -47,9 +49,12 @@ interface TopbarProps {
   kind: 'page' | DocumentKind
   status: SaveStatus
   prefs: Prefs
+  // Null where the app doesn't update itself.
+  updates: UpdateStatus | null
   sourceMode: boolean
   sidebarVisible: boolean
   onPrefs: (change: Partial<Prefs>) => void
+  onAutoUpdate: (on: boolean) => void
   onExpandSidebar: () => void
   onToggleSource: () => void
   onFind: () => void
@@ -64,7 +69,7 @@ function Toggle({ on }: { on: boolean }) {
 }
 
 export function Topbar(props: TopbarProps) {
-  const { workspace, path, kind, status, prefs, sourceMode, sidebarVisible, onPrefs } = props
+  const { workspace, path, kind, status, prefs, updates, sourceMode, sidebarVisible, onPrefs } = props
   const isPage = kind === 'page'
   const [menuOpen, setMenuOpen] = useState(false)
   const moreButton = useRef<HTMLButtonElement>(null)
@@ -289,6 +294,15 @@ export function Topbar(props: TopbarProps) {
               ))}
             </div>
           </div>
+          {updates && <div className="menu-separator" />}
+          {updates && (
+            <button type="button" className="menu-item" onClick={() => props.onAutoUpdate(!updates.enabled)}>
+              <RefreshCw size={18} strokeWidth={1.75} />
+              <span className="menu-item-title">Update automatically</span>
+              <Toggle on={updates.enabled} />
+            </button>
+          )}
+          {updates && <div className="menu-footer">Notaboek {updates.version}</div>}
           {kind !== 'pdf' && <div className="menu-separator" />}
           {kind !== 'pdf' && <div className="menu-footer">Word count: {words.toLocaleString()}</div>}
         </Popover>

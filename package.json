@@ -12,8 +12,8 @@
     "start": "electron-vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "dist": "electron-vite build && electron-builder --win nsis",
-    "dist:dir": "electron-vite build && electron-builder --win --dir",
+    "dist": "electron-vite build && electron-builder --win nsis --publish never",
+    "dist:dir": "electron-vite build && electron-builder --win --dir --publish never",
     "test:e2e": "electron-vite build && node test/e2e.mjs",
     "test:hostile": "electron-vite build && node test/hostile.mjs",
     "web:build": "node scripts/build-web.mjs",
@@ -49,6 +49,7 @@
     "commonmark-spec": "^0.31.2",
     "electron": "^45.1.0",
     "electron-builder": "^26.18.0",
+    "electron-updater": "^6.8.11",
     "electron-vite": "^6.0.0",
     "esbuild": "^0.28.2",
     "fflate": "^0.8.3",
@@ -93,7 +94,13 @@
         "nsis"
       ]
     },
+    "publish": {
+      "provider": "github",
+      "owner": "Sheldonmayhew",
+      "repo": "notaboek"
+    },
     "nsis": {
+      "artifactName": "${productName}-Setup-${version}.${ext}",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,

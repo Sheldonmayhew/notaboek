@@ -12,6 +12,8 @@ A calm, block-style editor for plain text files, on Windows and in the browser: 
 
 Download the Windows installer from the [latest release](https://github.com/Sheldonmayhew/notaboek/releases/latest) and run it. Installing over an earlier version keeps your settings and pages. The installer isn't code-signed, so Windows SmartScreen will warn you the first time: choose **More info**, then **Run anyway**.
 
+After that, Notaboek updates itself. It checks GitHub for a new version when it starts and every six hours, downloads it in the background, and installs it the next time you close the app. A banner says when one is ready, with **Restart now** to install it straight away once every page is saved. The check asks GitHub for its list of releases, so GitHub sees your IP address and the version you're running. Nothing else is sent. Turn it off with **Update automatically** in the page's **…** menu, which also shows the version you have. Versions up to 0.4.0 don't update themselves, so install the latest release by hand once.
+
 Mac and Linux versions are coming soon. More at [notaboek.com](https://notaboek.com).
 
 [![The notaboek.com home page: "Beautiful to read. Yours to keep.", with a Download for Windows button and the app over a painted mountain landscape](.github/screenshots/website.jpg)](https://notaboek.com)
@@ -30,6 +32,16 @@ npm run dist
 ```
 
 The installer lands in `dist/`. It asks where new pages should go, with **Browse** opening a File Explorer folder picker. Installing lists Notaboek under "Open with" for every kind of file it opens (see [Which files open](#which-files-open)) without changing your default apps. To open them in Notaboek on a double-click, use **Open with > Choose another app > Always**, or choose Notaboek in **Settings > Apps > Default apps**. Windows may show its own app picker the first time you open a `.txt` file with anything other than its default app. The build isn't code-signed, so Windows SmartScreen will warn you the first time you run it.
+
+## Release a new version
+
+Raise `version` in `package.json`, run `npm run dist`, then publish a release tagged `v` and the version, with all three files from `dist/`:
+
+```bash
+gh release create v0.5.0 dist/Notaboek-Setup-0.5.0.exe dist/Notaboek-Setup-0.5.0.exe.blockmap dist/latest.yml --title "Notaboek 0.5.0" --notes-file notes.md
+```
+
+Installed copies find the new version through `latest.yml`, so a release without it reaches nobody. The `.blockmap` lets them download only what changed. Drafts and pre-releases are skipped until they're published, and the banner's **What's new** opens the release's page.
 
 ## What it does
 
@@ -209,7 +221,7 @@ On Vercel, the site needs `DATABASE_URL` (from the Neon integration) and `BETTER
 - `src/shared/sync`: the sync engine. The desktop app has no sign-in
 - `server`: the API and accounts
 - `web`: the browser's storage and its version of the desktop API
-- `src/main`: the Electron process, covering file access, encodings, atomic saves and the folder watcher
+- `src/main`: the Electron process, covering file access, encodings, atomic saves, the folder watcher and updates
 - `src/preload`: the small API the window is allowed to use
 - `src/renderer/src/doc`: parsing and saving, including the block-level source preservation
 - `src/renderer/src/editor`: the editor, slash menu, block handle, toolbar and custom blocks

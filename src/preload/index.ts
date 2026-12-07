@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { NotaboekApi, SyncStatus, TableAction } from '../shared/api'
+import type { NotaboekApi, SyncStatus, TableAction, UpdateStatus } from '../shared/api'
 
 const subscribe = <T extends unknown[]>(channel: string, listener: (...args: T) => void) => {
   const handler = (_event: unknown, ...args: T) => listener(...args)
@@ -8,7 +8,12 @@ const subscribe = <T extends unknown[]>(channel: string, listener: (...args: T) 
 }
 
 const api: NotaboekApi = {
-  capabilities: { localFiles: true, windowKeys: true, sync: ipcRenderer.sendSync('sync:available') },
+  capabilities: {
+    localFiles: true,
+    windowKeys: true,
+    sync: ipcRenderer.sendSync('sync:available'),
+    updates: ipcRenderer.sendSync('updates:available')
+  },
   getSyncStatus: () => ipcRenderer.invoke('sync:status'),
   onSyncStatus: (listener) => subscribe<[SyncStatus]>('sync:status', listener),
   signIn: (email, password) => ipcRenderer.invoke('sync:sign-in', email, password),
@@ -16,6 +21,10 @@ const api: NotaboekApi = {
   signOut: () => ipcRenderer.invoke('sync:sign-out'),
   syncNow: () => ipcRenderer.invoke('sync:now'),
   resolvePausedSync: (acceptDeletions) => ipcRenderer.invoke('sync:resolve', acceptDeletions),
+  getUpdateStatus: () => ipcRenderer.invoke('updates:status'),
+  onUpdateStatus: (listener) => subscribe<[UpdateStatus]>('updates:status', listener),
+  setAutoUpdate: (on) => ipcRenderer.invoke('updates:set', on),
+  installUpdate: () => ipcRenderer.send('updates:install'),
   getSession: () => ipcRenderer.invoke('session:get'),
   openFolder: () => ipcRenderer.invoke('open:folder'),
   openFile: () => ipcRenderer.invoke('open:file'),

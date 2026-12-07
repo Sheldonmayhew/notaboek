@@ -27,6 +27,7 @@ import {
   writeOnClose
 } from './files'
 import { DesktopSync } from './sync'
+import { DesktopUpdates } from './updates'
 
 const OLD_NAME = 'Folio'
 const OVERLAY_HEIGHT = 45
@@ -47,6 +48,7 @@ interface Settings {
   file: string | null
   tabs: string[]
   recent: string[]
+  updates: boolean
 }
 
 const onlyStrings = (value: unknown): string[] =>
@@ -54,7 +56,7 @@ const onlyStrings = (value: unknown): string[] =>
 
 let window: BrowserWindow | null = null
 let watcher: FSWatcher | null = null
-let settings: Settings = { workspace: null, file: null, tabs: [], recent: [] }
+let settings: Settings = { workspace: null, file: null, tabs: [], recent: [], updates: true }
 let pendingFile: string | null = null
 let defaultFolder = ''
 let tableContext = false
@@ -63,6 +65,7 @@ let tableIsFile = false
 let latestSearch = 0
 let lastExport: string | null = null
 const cloudSync = new DesktopSync((status) => window?.webContents.send('sync:status', status))
+const updates = new DesktopUpdates((status) => window?.webContents.send('updates:status', status))
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'notaboek-asset', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }
@@ -95,7 +98,8 @@ async function loadSettings(): Promise<void> {
       workspace: typeof saved.workspace === 'string' ? saved.workspace : null,
       file: typeof saved.file === 'string' ? saved.file : null,
       tabs: onlyStrings(saved.tabs),
-      recent: onlyStrings(saved.recent)
+      recent: onlyStrings(saved.recent),
+      updates: saved.updates !== false
     }
   } catch {
     // First run, or an unreadable file. Defaults are fine either way.
@@ -216,6 +220,17 @@ function registerIpc(): void {
   }
   ipcMain.handle('sync:sign-in', signInWith('sign-in'))
   ipcMain.handle('sync:sign-up', signInWith('sign-up'))
+
+  ipcMain.on('updates:available', (event) => {
+    event.returnValue = updates.available
+  })
+  ipcMain.handle('updates:status', () => updates.status)
+  ipcMain.handle('updates:set', (_event, on: boolean) => {
+    settings.updates = on === true
+    saveSettings()
+    updates.setEnabled(settings.updates)
+  })
+  ipcMain.on('updates:install', () => updates.install())
 
   ipcMain.handle('session:get', (): Session => {
     const pending = fileFromArgs(process.argv)
@@ -590,6 +605,7 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc()
     createWindow()
     void cloudSync.start()
+    updates.start(settings.updates)
   })
 
   app.on('window-all-closed', () => app.quit())
