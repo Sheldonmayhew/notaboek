@@ -1,5 +1,5 @@
 import { File, FileBadge, FileCheck, FileSpreadsheet, FileText, FileType, type LucideIcon } from 'lucide-react'
-import type { NotaboekApi } from '../../shared/api'
+import type { DefaultApps, NotaboekApi } from '../../shared/api'
 import { documentKindOf, flavorOf, type DocumentKind, type Flavor } from '../../shared/fileTypes'
 
 declare global {
@@ -9,6 +9,12 @@ declare global {
 }
 
 export const api = window.notaboek
+
+// The kinds of file that don't open in Notaboek yet when double-clicked.
+export const unsetDefaults = (apps: DefaultApps | null) =>
+  apps ? (['md', 'txt'] as const).filter((type) => !apps[type]).map((type) => `.${type}`) : []
+
+export const typeNames = (types: string[]) => types.join(' and ')
 
 // A drive root like C:\ has no last segment, so it stands for itself.
 export const baseName = (path: string) =>

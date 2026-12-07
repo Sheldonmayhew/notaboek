@@ -14,6 +14,20 @@ interface WelcomeProps {
   onOpenFile: () => void
   onOpenSamples: () => void
   onOpenRecent: (folder: string) => void
+  // The kinds of file to offer to open on a double-click. Empty when there's nothing to ask.
+  defaultTypes: string[]
+  defaultsSet: boolean
+  onChooseDefaults: () => void
+  onSkipDefaults: () => void
+}
+
+function TypeCodes({ types }: { types: string[] }) {
+  return types.map((type, index) => (
+    <span key={type}>
+      {index > 0 && ' and '}
+      <code>{type}</code>
+    </span>
+  ))
 }
 
 export function Logo({ size = 40 }: { size?: number }) {
@@ -37,7 +51,11 @@ export function Welcome({
   onOpenFolder,
   onOpenFile,
   onOpenSamples,
-  onOpenRecent
+  onOpenRecent,
+  defaultTypes,
+  defaultsSet,
+  onChooseDefaults,
+  onSkipDefaults
 }: WelcomeProps) {
   return (
     <div className="welcome">
@@ -94,6 +112,29 @@ export function Welcome({
             </button>
           )}
         </div>
+
+        {(defaultTypes.length > 0 || defaultsSet) && <div className="welcome-label">Double-clicked files</div>}
+        {defaultTypes.length > 0 && (
+          <>
+            <div className="welcome-note">
+              Open <TypeCodes types={defaultTypes} /> files in Notaboek when you double-click them. In Settings,
+              pick each type and choose Notaboek.
+            </div>
+            <div className="welcome-links">
+              <button type="button" onClick={onChooseDefaults}>
+                Choose in Settings
+              </button>
+              <button type="button" onClick={onSkipDefaults}>
+                Not now
+              </button>
+            </div>
+          </>
+        )}
+        {defaultsSet && (
+          <div className="welcome-note">
+            <TypeCodes types={['.md', '.txt']} /> files now open in Notaboek.
+          </div>
+        )}
 
         {recent.length > 0 && (
           <>

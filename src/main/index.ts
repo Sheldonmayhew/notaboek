@@ -26,6 +26,7 @@ import {
   writeFile,
   writeOnClose
 } from './files'
+import { canChooseDefaults, openDefaultAppsSettings, readDefaultApps } from './defaults'
 import { DesktopSync } from './sync'
 import { DesktopUpdates } from './updates'
 
@@ -231,6 +232,12 @@ function registerIpc(): void {
     updates.setEnabled(settings.updates)
   })
   ipcMain.on('updates:install', () => updates.install())
+
+  ipcMain.on('defaults:available', (event) => {
+    event.returnValue = canChooseDefaults()
+  })
+  ipcMain.handle('defaults:status', () => readDefaultApps())
+  ipcMain.handle('defaults:choose', () => openDefaultAppsSettings())
 
   ipcMain.handle('session:get', (): Session => {
     const pending = fileFromArgs(process.argv)

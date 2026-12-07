@@ -12,7 +12,8 @@ const api: NotaboekApi = {
     localFiles: true,
     windowKeys: true,
     sync: ipcRenderer.sendSync('sync:available'),
-    updates: ipcRenderer.sendSync('updates:available')
+    updates: ipcRenderer.sendSync('updates:available'),
+    defaultApps: ipcRenderer.sendSync('defaults:available')
   },
   getSyncStatus: () => ipcRenderer.invoke('sync:status'),
   onSyncStatus: (listener) => subscribe<[SyncStatus]>('sync:status', listener),
@@ -25,6 +26,8 @@ const api: NotaboekApi = {
   onUpdateStatus: (listener) => subscribe<[UpdateStatus]>('updates:status', listener),
   setAutoUpdate: (on) => ipcRenderer.invoke('updates:set', on),
   installUpdate: () => ipcRenderer.send('updates:install'),
+  getDefaultApps: () => ipcRenderer.invoke('defaults:status'),
+  chooseDefaultApps: () => ipcRenderer.invoke('defaults:choose'),
   getSession: () => ipcRenderer.invoke('session:get'),
   openFolder: () => ipcRenderer.invoke('open:folder'),
   openFile: () => ipcRenderer.invoke('open:file'),

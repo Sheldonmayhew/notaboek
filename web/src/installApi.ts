@@ -175,7 +175,7 @@ async function moveEntry(from: string, to: string): Promise<void> {
 }
 
 const api: NotaboekApi = {
-  capabilities: { localFiles: false, windowKeys: false, sync: true, updates: false },
+  capabilities: { localFiles: false, windowKeys: false, sync: true, updates: false, defaultApps: false },
 
   async getSession() {
     await restoreUnsaved()
@@ -395,6 +395,10 @@ const api: NotaboekApi = {
   onUpdateStatus: () => () => undefined,
   setAutoUpdate: async () => undefined,
   installUpdate: () => undefined,
+
+  // A browser decides for itself what opens files.
+  getDefaultApps: async () => ({ md: false, txt: false }),
+  chooseDefaultApps: async () => undefined,
 
   onFilesChanged(listener) {
     fileListeners.add(listener)

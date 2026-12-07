@@ -31,7 +31,7 @@ npm run dev
 npm run dist
 ```
 
-The installer lands in `dist/`. It asks where new pages should go, with **Browse** opening a File Explorer folder picker. Installing lists Notaboek under "Open with" for every kind of file it opens (see [Which files open](#which-files-open)) without changing your default apps. To open them in Notaboek on a double-click, use **Open with > Choose another app > Always**, or choose Notaboek in **Settings > Apps > Default apps**. Windows may show its own app picker the first time you open a `.txt` file with anything other than its default app. The build isn't code-signed, so Windows SmartScreen will warn you the first time you run it.
+The installer lands in `dist/`. It asks where new pages should go, with **Browse** opening a File Explorer folder picker. Installing lists Notaboek under "Open with" for every kind of file it opens (see [Which files open](#which-files-open)) without changing your default apps. Windows doesn't let an app make itself the default, so the first time you run Notaboek, the welcome screen offers to open `.md` and `.txt` files on a double-click. **Choose in Settings** opens Notaboek's page in **Settings > Apps > Default apps**, where you pick each type and choose Notaboek, and the app confirms it when you come back. With a folder already open, the same offer shows as a banner. After **Not now** it isn't offered again, but the page's **…** menu keeps it until both types open in Notaboek. **Open with > Choose another app > Always** works too. Windows may show its own app picker the first time you open a `.txt` file with anything other than its default app. The build isn't code-signed, so Windows SmartScreen will warn you the first time you run it.
 
 ## Release a new version
 

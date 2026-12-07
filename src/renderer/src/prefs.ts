@@ -34,6 +34,8 @@ export interface Prefs {
   fullWidth: boolean
   sidebarOpen: boolean
   sidebarWidth: number
+  // Asked once whether .md and .txt files should open here, and not again.
+  defaultAppsAsked: boolean
 }
 
 const DEFAULTS: Prefs = {
@@ -44,7 +46,8 @@ const DEFAULTS: Prefs = {
   smallText: false,
   fullWidth: false,
   sidebarOpen: true,
-  sidebarWidth: 260
+  sidebarWidth: 260,
+  defaultAppsAsked: false
 }
 
 const STORAGE_KEY = 'folio.prefs'

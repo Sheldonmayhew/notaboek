@@ -979,6 +979,11 @@ mark.find-match {
   white-space: nowrap;
 }
 
+.welcome-note {
+  color: var(--text);
+  font-size: 13px;
+}
+
 .welcome-links {
   display: flex;
   flex-wrap: wrap;

@@ -73,6 +73,12 @@ export interface UpdateStatus {
   ready: string | null
 }
 
+// Whether double-clicking each kind of file opens Notaboek.
+export interface DefaultApps {
+  md: boolean
+  txt: boolean
+}
+
 export interface Capabilities {
   // Real folders and files: open dialogs, File Explorer and the like.
   localFiles: boolean
@@ -81,6 +87,8 @@ export interface Capabilities {
   sync: boolean
   // Only an installed copy of the desktop app updates itself.
   updates: boolean
+  // Only an installed copy is registered with Windows to open files.
+  defaultApps: boolean
 }
 
 export interface Session {
@@ -112,6 +120,9 @@ export interface NotaboekApi {
   setAutoUpdate(on: boolean): Promise<void>
   // Quits and installs the version that's ready. Every page must be saved first.
   installUpdate(): void
+  getDefaultApps(): Promise<DefaultApps>
+  // Opens Notaboek's page in Windows' Default apps settings. Only the user can change a default there.
+  chooseDefaultApps(): Promise<void>
   getSession(): Promise<Session>
   openFolder(): Promise<Opened | null>
   openFile(): Promise<Opened | null>

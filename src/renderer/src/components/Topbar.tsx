@@ -7,6 +7,7 @@ import {
   Monitor,
   Moon,
   MoreHorizontal,
+  MousePointerClick,
   Printer,
   RefreshCw,
   Search,
@@ -17,7 +18,7 @@ import { useRef, useState } from 'react'
 import type { UpdateStatus } from '../../../shared/api'
 import type { DocumentKind } from '../../../shared/fileTypes'
 import type { SaveStatus } from '../doc/saveSession'
-import { api, baseName, relativeTo, stripExtension } from '../platform'
+import { api, baseName, relativeTo, stripExtension, typeNames } from '../platform'
 import { ACCENTS, PAPERS, type FontChoice, type Prefs, type ThemeChoice } from '../prefs'
 import { Popover } from './Popover'
 
@@ -55,6 +56,9 @@ interface TopbarProps {
   sidebarVisible: boolean
   onPrefs: (change: Partial<Prefs>) => void
   onAutoUpdate: (on: boolean) => void
+  // The kinds of file that don't open here yet when double-clicked.
+  defaultTypes: string[]
+  onChooseDefaults: () => void
   onExpandSidebar: () => void
   onToggleSource: () => void
   onFind: () => void
@@ -294,7 +298,20 @@ export function Topbar(props: TopbarProps) {
               ))}
             </div>
           </div>
-          {updates && <div className="menu-separator" />}
+          {(updates || props.defaultTypes.length > 0) && <div className="menu-separator" />}
+          {props.defaultTypes.length > 0 && (
+            <button
+              type="button"
+              className="menu-item"
+              onClick={() => {
+                setMenuOpen(false)
+                props.onChooseDefaults()
+              }}
+            >
+              <MousePointerClick size={18} strokeWidth={1.75} />
+              <span className="menu-item-title">Open {typeNames(props.defaultTypes)} files here</span>
+            </button>
+          )}
           {updates && (
             <button type="button" className="menu-item" onClick={() => props.onAutoUpdate(!updates.enabled)}>
               <RefreshCw size={18} strokeWidth={1.75} />

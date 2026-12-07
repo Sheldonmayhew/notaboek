@@ -1,7 +1,7 @@
 import type { Editor } from '@tiptap/react'
 import { FilePlus2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { BinarySnapshot, FileSnapshot, Opened, SyncStatus, UpdateStatus } from '../../shared/api'
+import type { BinarySnapshot, DefaultApps, FileSnapshot, Opened, SyncStatus, UpdateStatus } from '../../shared/api'
 import { OPENABLE_FILE, documentKindOf } from '../../shared/fileTypes'
 import { AccountDialog } from './components/AccountDialog'
 import { DocumentView } from './components/DocumentView'
@@ -21,7 +21,9 @@ import {
   isInside,
   resolveRelative,
   samePath,
-  stripExtension
+  stripExtension,
+  typeNames,
+  unsetDefaults
 } from './platform'
 import { usePrefs } from './prefs'
 import { createTab, type OpenPage, type Reveal, type Tab } from './tabs'
@@ -83,6 +85,9 @@ export function App() {
   const [exported, setExported] = useState<string | null>(null)
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null)
   const [updateDismissed, setUpdateDismissed] = useState(false)
+  const [defaultApps, setDefaultApps] = useState<DefaultApps | null>(null)
+  const [choosingDefaults, setChoosingDefaults] = useState(false)
+  const [defaultsSet, setDefaultsSet] = useState(false)
 
   // Work that finishes after a render needs the latest tabs, not the ones it
   // started with, so these hold the truth and the state above only draws it.
@@ -348,6 +353,35 @@ export function App() {
   const restartToUpdate = async () => {
     if (await canLeaveAll()) api.installUpdate()
   }
+
+  useEffect(() => {
+    if (api.capabilities.defaultApps) void api.getDefaultApps().then(setDefaultApps)
+  }, [])
+
+  // The choice is made in Settings, so it's read again when Notaboek is back in front.
+  useEffect(() => {
+    if (!choosingDefaults) return
+    const check = () =>
+      void api.getDefaultApps().then((apps) => {
+        setDefaultApps(apps)
+        if (unsetDefaults(apps).length > 0) return
+        setChoosingDefaults(false)
+        setDefaultsSet(true)
+      })
+    window.addEventListener('focus', check)
+    return () => window.removeEventListener('focus', check)
+  }, [choosingDefaults])
+
+  const unsetTypes = unsetDefaults(defaultApps)
+  const askDefaults = unsetTypes.length > 0 && !prefs.defaultAppsAsked
+
+  const chooseDefaultApps = () => {
+    setPrefs({ defaultAppsAsked: true })
+    setChoosingDefaults(true)
+    void api.chooseDefaultApps().catch((error) => setErrorText(friendlyError(error)))
+  }
+
+  const skipDefaultApps = () => setPrefs({ defaultAppsAsked: true })
 
   const setAutoUpdate = (on: boolean) => {
     setUpdateStatus((status) => status && { ...status, enabled: on })
@@ -865,6 +899,10 @@ export function App() {
         onOpenSamples={() => void api.openSamples().then(applyOpened)}
         onOpenRecent={(folder) => void api.openRecent(folder).then(applyOpened)}
         onSignIn={api.capabilities.sync && syncStatus.phase === 'off' ? () => setSigningIn(true) : null}
+        defaultTypes={askDefaults ? unsetTypes : []}
+        defaultsSet={defaultsSet}
+        onChooseDefaults={chooseDefaultApps}
+        onSkipDefaults={skipDefaultApps}
       />
       {accountDialog}
       </>
@@ -936,6 +974,8 @@ export function App() {
           sidebarVisible={sidebarVisible}
           onPrefs={setPrefs}
           onAutoUpdate={setAutoUpdate}
+          defaultTypes={unsetTypes}
+          onChooseDefaults={chooseDefaultApps}
           onExpandSidebar={toggleSidebar}
           onToggleSource={() => void toggleSource()}
           onFind={() => active?.live.view.current?.openFind()}
@@ -1030,6 +1070,28 @@ export function App() {
               What's new
             </button>
             <button type="button" onClick={() => setUpdateDismissed(true)}>
+              Dismiss
+            </button>
+          </div>
+        )}
+        {askDefaults && (
+          <div className="banner banner-notice" role="status">
+            <span>
+              Open {typeNames(unsetTypes)} files in Notaboek when you double-click them? In Settings, pick each
+              type and choose Notaboek.
+            </span>
+            <button type="button" onClick={chooseDefaultApps}>
+              Choose in Settings
+            </button>
+            <button type="button" onClick={skipDefaultApps}>
+              Not now
+            </button>
+          </div>
+        )}
+        {defaultsSet && (
+          <div className="banner banner-notice" role="status">
+            <span>Double-clicking .md and .txt files now opens Notaboek.</span>
+            <button type="button" onClick={() => setDefaultsSet(false)}>
               Dismiss
             </button>
           </div>
