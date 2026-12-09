@@ -1,6 +1,5 @@
 import { Extension, InputRule, type Editor } from '@tiptap/core'
-import { Placeholder } from '@tiptap/extensions'
-import type { Node as PMNode } from '@tiptap/pm/model'
+import type { Node as PMNode, ResolvedPos } from '@tiptap/pm/model'
 import { Plugin, Selection, TextSelection } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { FindInPage } from './FindInPage'
@@ -17,6 +16,45 @@ const PLACEHOLDERS: Record<string, string> = {
 }
 
 const DEFAULT_PLACEHOLDER = "Write something, or press '/' for commands…"
+
+function placeholderFor(block: PMNode, $anchor: ResolvedPos): string | null {
+  if (block.type.name === 'heading') return `Heading ${block.attrs.level}`
+  if (block.type.name !== 'paragraph') return null
+  for (let depth = $anchor.depth - 1; depth > 0; depth--) {
+    const hint = PLACEHOLDERS[$anchor.node(depth).type.name]
+    if (hint) return hint
+  }
+  return DEFAULT_PLACEHOLDER
+}
+
+// Only the empty block holding the caret shows a hint, so it's worked out
+// afresh for every state. Tiptap's own Placeholder updates its hints block by
+// block and missed the one the caret had left, so after Enter and ArrowUp the
+// hint stayed on the empty line.
+const Placeholder = Extension.create({
+  name: 'placeholder',
+
+  addProseMirrorPlugins() {
+    const { editor } = this
+    return [
+      new Plugin({
+        props: {
+          decorations: ({ doc, selection }) => {
+            const { $anchor } = selection
+            const block = $anchor.parent
+            if (!editor.isEditable || !block.isTextblock || block.content.size > 0) return null
+            const text = placeholderFor(block, $anchor)
+            if (!text) return null
+            const pos = $anchor.before()
+            return DecorationSet.create(doc, [
+              Decoration.node(pos, pos + block.nodeSize, { class: 'is-empty', 'data-placeholder': text })
+            ])
+          }
+        }
+      })
+    ]
+  }
+})
 
 const listItemAt = (editor: Editor) =>
   editor.isActive('taskItem') ? 'taskItem' : editor.isActive('listItem') ? 'listItem' : null
@@ -179,23 +217,7 @@ export const plainTextInputRules = [
 
 export const editorExtensions = [
   ...schemaExtensions,
-  Placeholder.configure({
-    includeChildren: true,
-    showOnlyCurrent: true,
-    placeholder: ({ editor, node, pos }) => {
-      if (node.type.name === 'heading') return `Heading ${node.attrs.level}`
-      if (node.type.name !== 'paragraph') return ''
-      // Decorations can run while editor.state still holds the previous document.
-      const { doc } = editor.state
-      if (pos > doc.content.size) return DEFAULT_PLACEHOLDER
-      const $pos = doc.resolve(pos)
-      for (let depth = $pos.depth; depth > 0; depth--) {
-        const hint = PLACEHOLDERS[$pos.node(depth).type.name]
-        if (hint) return hint
-      }
-      return DEFAULT_PLACEHOLDER
-    }
-  }),
+  Placeholder,
   EditingKeys,
   MarkdownTableShape,
   QuickTodo,

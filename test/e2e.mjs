@@ -955,6 +955,24 @@ try {
     assert.ok(added.endsWith('Below.\n\n```mermaid\nflowchart LR\n  A[Idea] --> B[Draft] --> C[Done]\n```\n'), added)
   })
 
+  await check('the placeholder only shows on the empty line holding the caret', async () => {
+    await makePage(path.join(workspace, 'Hints.md'), '# Hints\n\nFirst line\n\n- item\n')
+    await openInTree('Hints')
+    const hints = () => editor.locator('.is-empty').evaluateAll((nodes) => nodes.map((node) => node.dataset.placeholder))
+    await editor.locator('p', { hasText: 'First line' }).click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    assert.deepEqual(await hints(), ["Write something, or press '/' for commands…"])
+    await page.keyboard.press('ArrowUp')
+    assert.deepEqual(await hints(), [], 'the hint leaves the line the caret left')
+    await editor.locator('li p', { hasText: 'item' }).click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    assert.deepEqual(await hints(), ['List'])
+    await page.keyboard.press('ArrowUp')
+    assert.deepEqual(await hints(), [])
+  })
+
   await check('a PDF opens, and highlights and circles are saved into it', async () => {
     const pdfPath = path.join(workspace, 'Brochure.pdf')
     const made = await PDFDocument.create()
