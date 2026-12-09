@@ -66,7 +66,11 @@ export const Callout = Node.create({
       },
       icon: {
         default: null,
-        parseHTML: (el) => el.getAttribute('data-icon'),
+        // Pasted HTML can carry any value here, and it ends up in the file.
+        parseHTML: (el) => {
+          const icon = el.getAttribute('data-icon')
+          return icon === null || icon === '' ? icon : firstEmoji(icon) || null
+        },
         renderHTML: (attrs) => (attrs.icon === null ? {} : { 'data-icon': attrs.icon })
       }
     }

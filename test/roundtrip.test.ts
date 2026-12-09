@@ -600,6 +600,14 @@ describe('callout icons', () => {
     expect(doc.child(0).attrs.icon).toBe('🚀')
   })
 
+  it('never lets an icon end its comment', () => {
+    expect(serializeBlock(callout('🚀 --> <img src=x onerror=alert(1)>'), 'md')).toBe(
+      '> [!TIP]\n> <!-- icon: 🚀imgsrc=xonerror=alert(1) -->\n> Hello'
+    )
+    expect(serializeBlock(callout('-->'), 'md')).toBe('> [!TIP]\n> Hello')
+    expect(serializeBlock(callout('none'), 'md')).toBe('> [!TIP]\n> Hello')
+  })
+
   it('writes no icon comment in a .txt file', () => {
     expect(serializeBlock(callout('🚀'), 'txt')).toBe('> [!TIP]\n> Hello')
   })

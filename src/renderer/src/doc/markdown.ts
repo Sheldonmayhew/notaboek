@@ -149,6 +149,15 @@ const isLinked = (node: PMNode) => node.marks.some((mark) => mark.type.name === 
 // Markdown has no alignment, so an aligned block is wrapped the way GitHub
 // READMEs do it. Only blocks at the top of the page are, which is all the
 // editor aligns: a <div> inside a list or quote would end it.
+// The icon sits inside an HTML comment, so nothing in it may end the comment
+// or the line. An icon left empty by that keeps the kind's own icon.
+function iconComment(icon: string | null): string {
+  if (icon === null) return ''
+  if (icon === '') return '<!-- icon: none -->\n'
+  const safe = icon.replace(/--|[<>\s]/g, '')
+  return safe && safe !== 'none' ? `<!-- icon: ${safe} -->\n` : ''
+}
+
 const alignOf = (node: PMNode, parent: PMNode) =>
   parent.type.name === 'doc' ? ((node.attrs.align as string | null) ?? null) : null
 
@@ -198,8 +207,7 @@ function createSerializer({ escape, literalBreaks }: SerializerOptions): Markdow
         state.wrapBlock('> ', null, node, () => {
           state.write(`[!${node.attrs.kind}]\n`)
           // GitHub hides the comment and still shows the callout.
-          const { icon } = node.attrs
-          if (icon !== null && !literalBreaks) state.write(`<!-- icon: ${icon || 'none'} -->\n`)
+          if (!literalBreaks) state.write(iconComment(node.attrs.icon))
           state.renderContent(node)
         })
       },
