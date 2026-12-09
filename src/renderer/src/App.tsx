@@ -1059,10 +1059,7 @@ export function App() {
         )}
         {updateStatus?.ready && !updateDismissed && (
           <div className="banner banner-notice" role="status">
-            <span>
-              Notaboek {updateStatus.ready} is ready.
-              {updateStatus.enabled && ' It installs when you close Notaboek.'}
-            </span>
+            <span>Update available. Click the restart now button to apply the update.</span>
             <button type="button" onClick={() => void restartToUpdate()}>
               Restart now
             </button>

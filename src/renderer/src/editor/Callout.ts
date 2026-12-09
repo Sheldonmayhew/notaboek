@@ -1,16 +1,47 @@
 import { Node, mergeAttributes } from '@tiptap/core'
 
-// The kinds GitHub understands as `> [!KIND]`, so callouts stay portable.
+// The kinds GitHub understands as `> [!KIND]`, so callouts stay portable. Each
+// kind has its own colour, so picking a colour picks the kind.
 export const CALLOUT_KINDS = ['NOTE', 'TIP', 'IMPORTANT', 'WARNING', 'CAUTION'] as const
 export type CalloutKind = (typeof CALLOUT_KINDS)[number]
 
-const ICONS: Record<CalloutKind, string> = {
+export const CALLOUT_COLORS: Record<CalloutKind, string> = {
+  NOTE: 'Blue',
+  TIP: 'Green',
+  IMPORTANT: 'Purple',
+  WARNING: 'Yellow',
+  CAUTION: 'Red'
+}
+
+export const CALLOUT_ICONS: Record<CalloutKind, string> = {
   NOTE: '📝',
   TIP: '💡',
   IMPORTANT: '📌',
   WARNING: '⚠️',
   CAUTION: '🚨'
 }
+
+// The icon a callout shows: null for its kind's own, '' for none, or an emoji.
+export type CalloutIcon = string | null
+
+export const calloutIconOf = (kind: string, icon: CalloutIcon): string =>
+  icon ?? CALLOUT_ICONS[kind as CalloutKind] ?? CALLOUT_ICONS.TIP
+
+// One emoji, as people see it, so the hidden comment it's saved in stays intact.
+export function firstEmoji(text: string): string {
+  const trimmed = text.trim()
+  if (!trimmed) return ''
+  const [first] = new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(trimmed)
+  return first.segment.replace(/-->|[<>]/g, '')
+}
+
+// Asks the page for the callout menu, which needs React and so lives outside the node view.
+export interface CalloutMenuRequest {
+  anchor: HTMLElement
+  getPos: () => number | undefined
+}
+
+export const CALLOUT_MENU_EVENT = 'notaboek-callout-menu'
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -32,6 +63,11 @@ export const Callout = Node.create({
         default: 'TIP',
         parseHTML: (el) => el.getAttribute('data-kind') ?? 'TIP',
         renderHTML: (attrs) => ({ 'data-kind': attrs.kind })
+      },
+      icon: {
+        default: null,
+        parseHTML: (el) => el.getAttribute('data-icon'),
+        renderHTML: (attrs) => (attrs.icon === null ? {} : { 'data-icon': attrs.icon })
       }
     }
   },
@@ -70,25 +106,30 @@ export const Callout = Node.create({
 
   addNodeView() {
     return ({ node, getPos, editor }) => {
-      let current = node
       const dom = document.createElement('div')
       dom.className = 'callout'
-      dom.dataset.kind = node.attrs.kind
 
       const icon = document.createElement('button')
       icon.className = 'callout-icon'
       icon.type = 'button'
       icon.contentEditable = 'false'
-      icon.title = 'Change callout type'
-      icon.textContent = ICONS[node.attrs.kind as CalloutKind] ?? ICONS.TIP
       icon.addEventListener('mousedown', (event) => event.preventDefault())
       icon.addEventListener('click', () => {
-        const pos = getPos()
-        if (typeof pos !== 'number') return
-        const index = CALLOUT_KINDS.indexOf(current.attrs.kind)
-        const kind = CALLOUT_KINDS[(index + 1) % CALLOUT_KINDS.length]
-        editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, 'kind', kind))
+        if (!editor.isEditable) return
+        const detail: CalloutMenuRequest = { anchor: icon, getPos }
+        editor.view.dom.dispatchEvent(new CustomEvent(CALLOUT_MENU_EVENT, { detail }))
       })
+
+      const draw = (attrs: { kind: string; icon: CalloutIcon }) => {
+        dom.dataset.kind = attrs.kind
+        const shown = calloutIconOf(attrs.kind, attrs.icon)
+        if (shown) delete dom.dataset.noIcon
+        else dom.dataset.noIcon = ''
+        icon.textContent = shown
+        icon.title = shown ? 'Change colour or icon' : 'Add an icon or change colour'
+        icon.setAttribute('aria-label', icon.title)
+      }
+      draw(node.attrs as { kind: string; icon: CalloutIcon })
 
       const contentDOM = document.createElement('div')
       contentDOM.className = 'callout-body'
@@ -97,11 +138,12 @@ export const Callout = Node.create({
       return {
         dom,
         contentDOM,
+        // Only the text is the document. Anything else touching the icon, such as
+        // an assistive tool, would otherwise make the editor redraw the callout.
+        ignoreMutation: (mutation) => mutation.type !== 'selection' && !contentDOM.contains(mutation.target),
         update: (updated) => {
-          if (updated.type !== current.type) return false
-          current = updated
-          dom.dataset.kind = updated.attrs.kind
-          icon.textContent = ICONS[updated.attrs.kind as CalloutKind] ?? ICONS.TIP
+          if (updated.type !== node.type) return false
+          draw(updated.attrs as { kind: string; icon: CalloutIcon })
           return true
         }
       }

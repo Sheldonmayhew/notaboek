@@ -42,6 +42,17 @@
   --highlight-pink: #ffd6e8;
   --highlight-purple: #e6dcff;
 
+  /* The same values the file is written with, in TextColor.ts. */
+  --text-gray: #7d7a75;
+  --text-brown: #9a6a4f;
+  --text-orange: #d46b08;
+  --text-yellow: #b88a0b;
+  --text-green: #3f8a5a;
+  --text-blue: #2f7bbd;
+  --text-purple: #8a5cc2;
+  --text-pink: #c2417f;
+  --text-red: #d0453f;
+
   --shadow-menu: 0 0 0 1px rgba(15, 15, 15, 0.05), 0 3px 6px rgba(15, 15, 15, 0.1),
     0 9px 24px rgba(15, 15, 15, 0.2);
 
@@ -92,6 +103,16 @@
     --highlight-blue: rgba(80, 150, 255, 0.32);
     --highlight-pink: rgba(255, 92, 160, 0.3);
     --highlight-purple: rgba(160, 120, 255, 0.34);
+
+    --text-gray: #9b9a97;
+    --text-brown: #ba856f;
+    --text-orange: #e8964f;
+    --text-yellow: #d9b44a;
+    --text-green: #5fb37f;
+    --text-blue: #5aa2e0;
+    --text-purple: #a985dc;
+    --text-pink: #db6fa3;
+    --text-red: #e8605a;
 
     --shadow-menu: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 3px 6px rgba(0, 0, 0, 0.3),
       0 9px 24px rgba(0, 0, 0, 0.5);

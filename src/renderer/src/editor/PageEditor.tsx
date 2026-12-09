@@ -9,6 +9,7 @@ import { parseTaskPaperFragment } from '../doc/taskpaper'
 import { api } from '../platform'
 import { BlockHandle } from './BlockHandle'
 import { BubbleToolbar } from './BubbleToolbar'
+import { CalloutMenu } from './CalloutMenu'
 import {
   editorExtensions,
   plainTextExtensions,
@@ -208,6 +209,7 @@ export function PageEditor(props: PageEditorProps) {
       {!table && <BlockHandle editor={editor} scroller={scroller} container={frame} />}
       <TableControls editor={editor} scroller={scroller} container={frame} />
       <BubbleToolbar editor={editor} plainText={plainText} />
+      {!table && <CalloutMenu editor={editor} plainText={plainText} />}
       <EditorContent editor={editor} />
     </div>
   )

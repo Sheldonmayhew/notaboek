@@ -8,10 +8,12 @@ import { TaskItem } from '@tiptap/extension-task-item'
 import { TaskList } from '@tiptap/extension-task-list'
 import { common, createLowlight } from 'lowlight'
 import { resolveAssetUrl } from './assets'
+import { BlockAlign } from './BlockAlign'
 import { Callout } from './Callout'
 import { Highlight } from './Highlight'
 import { mermaid } from './mermaidSyntax'
 import { RawBlock, RawInline } from './RawHtml'
+import { TextColorMark } from './TextColor'
 
 const lowlight = createLowlight({ ...common, mermaid })
 
@@ -154,7 +156,6 @@ const makeSchemaExtensions = (tableOnly: boolean) => [
     document: tableOnly ? false : undefined,
     code: false,
     codeBlock: false,
-    underline: false, // no Markdown equivalent
     dropcursor: { color: 'var(--accent)', width: 3 },
     link: {
       openOnClick: false,
@@ -163,6 +164,7 @@ const makeSchemaExtensions = (tableOnly: boolean) => [
     }
   }),
   // Before code, which Markdown needs innermost: ==`code`== and not `==code==`.
+  TextColorMark,
   Highlight,
   CombinableCode,
   LabelledCodeBlock.configure({ lowlight, enableTabIndentation: true, tabSize: 2 }),
@@ -176,7 +178,8 @@ const makeSchemaExtensions = (tableOnly: boolean) => [
   Callout,
   RawBlock,
   RawInline,
-  ListStyle
+  ListStyle,
+  BlockAlign
 ]
 
 export const schemaExtensions = makeSchemaExtensions(false)

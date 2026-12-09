@@ -7,6 +7,7 @@ import {
   Heading1,
   Heading2,
   Heading3,
+  Heading4,
   Image,
   Lightbulb,
   List,
@@ -72,6 +73,16 @@ export const BLOCK_TYPES: BlockType[] = [
     icon: Heading3,
     apply: (chain) => chain.setHeading({ level: 3 }),
     isActive: (editor) => editor.isActive('heading', { level: 3 }),
+    convertible: true
+  },
+  {
+    id: 'h4',
+    title: 'Heading 4',
+    shortcut: '####',
+    keywords: 'smaller h4',
+    icon: Heading4,
+    apply: (chain) => chain.setHeading({ level: 4 }),
+    isActive: (editor) => editor.isActive('heading', { level: 4 }),
     convertible: true
   },
   {

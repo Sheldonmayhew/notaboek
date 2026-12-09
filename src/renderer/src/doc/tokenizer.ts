@@ -1,12 +1,14 @@
 import MarkdownIt, { type StateCore, type StateInline, type Token } from 'markdown-it'
 import { CALLOUT_KINDS } from '../editor/Callout'
 import { DEFAULT_HIGHLIGHT, highlightOfHex, type HighlightColor } from '../editor/Highlight'
+import { textColorOfHex } from '../editor/TextColor'
 
 // The two ways Notaboek reads text: as Markdown, or as plain text with light structure.
 export type Markup = 'md' | 'txt'
 
 const TASK_MARKER = /^\[([ xX])\](?:\s+|$)/
 const CALLOUT_MARKER = new RegExp(`^\\[!(${CALLOUT_KINDS.join('|')})\\][ \\t]*(?:\\n|$)`, 'i')
+const CALLOUT_ICON = /^<!--\s*icon:\s*(\S+?)\s*-->\s*$/
 const LONG_PARAGRAPH_LINES = 400
 const PARAGRAPH_PIECE_LINES = 200
 
@@ -65,15 +67,51 @@ function markCallouts(tokens: Token[]): void {
     const match = CALLOUT_MARKER.exec(inline.content)
     if (!match) return
 
-    const close = closingIndex(tokens, open)
+    let close = closingIndex(tokens, open)
     token.type = 'callout_open'
-    token.meta = { kind: match[1].toUpperCase() }
+    token.meta = { kind: match[1].toUpperCase(), icon: null }
     tokens[close].type = 'callout_close'
     inline.content = inline.content.slice(match[0].length)
 
     // A marker alone on its line leaves an empty paragraph behind.
-    if (!inline.content.trim() && open + 4 < close) tokens.splice(open + 1, 3)
+    if (!inline.content.trim() && open + 4 < close) {
+      tokens.splice(open + 1, 3)
+      close -= 3
+    }
+
+    // A chosen icon follows the marker in a comment, which GitHub hides.
+    const comment = tokens[open + 1]
+    const icon = open + 1 < close && comment.type === 'html_block' ? CALLOUT_ICON.exec(comment.content) : null
+    if (icon) {
+      token.meta.icon = icon[1] === 'none' ? '' : icon[1]
+      tokens.splice(open + 1, 1)
+    }
   })
+}
+
+const ALIGN_OPEN = /^<div\s+align\s*=\s*"(left|center|right)"\s*>\s*$/i
+const ALIGN_CLOSE = /^<\/div\s*>\s*$/
+
+// `<div align="center">`, a blank line, one paragraph or heading, a blank line
+// and `</div>` is an aligned block, written the way GitHub READMEs do it. The
+// block takes in the tags' lines, so saving it untouched keeps them. Anything
+// else in a <div> stays raw HTML.
+function markAlignedBlocks(tokens: Token[]): void {
+  for (let open = 0; open < tokens.length; open++) {
+    const tag = tokens[open]
+    if (tag.type !== 'html_block' || tag.level !== 0) continue
+    const match = ALIGN_OPEN.exec(tag.content)
+    const block = tokens[open + 1]
+    if (!match || !tag.map || (block?.type !== 'paragraph_open' && block?.type !== 'heading_open')) continue
+    const end = closingIndex(tokens, open + 1)
+    const after = tokens[end + 1]
+    if (after?.type !== 'html_block' || !after.map || !ALIGN_CLOSE.test(after.content)) continue
+    const align = match[1].toLowerCase()
+    block.meta = { ...block.meta, align: align === 'left' ? null : align }
+    block.map = [tag.map[0], after.map[1]]
+    tokens.splice(end + 1, 1)
+    tokens.splice(open, 1)
+  }
 }
 
 // Table cells hold paragraphs in the editor, while Markdown cells are bare inline text.
@@ -97,6 +135,7 @@ function wrapTableCells(state: StateCore): void {
 }
 
 function blockRule(state: StateCore): void {
+  markAlignedBlocks(state.tokens)
   markTaskLists(state.tokens)
   markCallouts(state.tokens)
   wrapTableCells(state)
@@ -233,9 +272,8 @@ function highlightPostProcess(state: StateInline): void {
   }
 }
 
-const MARK_TAG = /^<mark\b/i
-const MARK_CLOSE = /^<\/mark\s*>$/i
 const MARK_OPEN = /^<mark(?:\s+style\s*=\s*(["'])\s*background(?:-color)?\s*:\s*(#[0-9a-f]{6})\s*;?\s*\1)?\s*>$/i
+const SPAN_OPEN = /^<span\s+style\s*=\s*(["'])\s*color\s*:\s*(#[0-9a-f]{6})\s*;?\s*\1\s*>$/i
 
 // The colour a <mark> tag stands for, if it's one the highlighter can show.
 function markColor(tag: string): HighlightColor | null {
@@ -244,24 +282,61 @@ function markColor(tag: string): HighlightColor | null {
   return match[2] ? highlightOfHex(match[2]) : DEFAULT_HIGHLIGHT
 }
 
-// <mark> is how HTML highlights, and how the highlighter writes colours other
-// than yellow. A tag it can't show, or one inside another, stays raw HTML.
-function htmlHighlights(state: StateCore): void {
+interface HtmlMark {
+  tag: string
+  type: string
+  // What the opening tag carries, or null if it's one the editor can't show.
+  read: (tag: string) => Record<string, string> | null
+}
+
+// The inline HTML Notaboek writes for what Markdown can't say: <mark> for a
+// coloured highlight, <u> for underline and <span style="color"> for text colour.
+const HTML_MARKS: HtmlMark[] = [
+  {
+    tag: 'mark',
+    type: 'highlight',
+    read: (tag) => {
+      const color = markColor(tag)
+      return color && { color }
+    }
+  },
+  { tag: 'u', type: 'underline', read: (tag) => (/^<u\s*>$/i.test(tag) ? {} : null) },
+  {
+    tag: 'span',
+    type: 'text_color',
+    read: (tag) => {
+      const color = textColorOfHex(SPAN_OPEN.exec(tag)?.[2] ?? '')
+      return color && { color }
+    }
+  }
+]
+
+const HTML_MARK_OPEN = new Map(HTML_MARKS.map((mark) => [mark, new RegExp(`^<${mark.tag}\\b`, 'i')]))
+const HTML_MARK_CLOSE = new Map(HTML_MARKS.map((mark) => [mark, new RegExp(`^</${mark.tag}\\s*>$`, 'i')]))
+
+// Each tag pairs with its own closing tag. One the editor can't show, or one
+// inside another of the same kind, stays raw HTML.
+function htmlMarks(state: StateCore): void {
   for (const token of state.tokens) {
     if (token.type !== 'inline' || !token.children) continue
-    const open: Array<{ tag: Token; color: HighlightColor | null; outermost: boolean }> = []
+    const open = new Map<HtmlMark, Array<{ tag: Token; meta: Record<string, string> | null; outermost: boolean }>>(
+      HTML_MARKS.map((mark) => [mark, []])
+    )
     for (const child of token.children) {
       if (child.type !== 'html_inline') continue
-      if (MARK_TAG.test(child.content)) {
-        open.push({ tag: child, color: markColor(child.content), outermost: open.length === 0 })
+      const opening = HTML_MARKS.find((mark) => HTML_MARK_OPEN.get(mark)?.test(child.content))
+      if (opening) {
+        const stack = open.get(opening) ?? []
+        stack.push({ tag: child, meta: opening.read(child.content), outermost: stack.length === 0 })
         continue
       }
-      if (!MARK_CLOSE.test(child.content)) continue
-      const opened = open.pop()
-      if (!opened?.color || !opened.outermost) continue
-      opened.tag.type = 'highlight_open'
-      opened.tag.meta = { color: opened.color }
-      child.type = 'highlight_close'
+      const closing = HTML_MARKS.find((mark) => HTML_MARK_CLOSE.get(mark)?.test(child.content))
+      if (!closing) continue
+      const opened = open.get(closing)?.pop()
+      if (!opened?.meta || !opened.outermost) continue
+      opened.tag.type = `${closing.type}_open`
+      opened.tag.meta = opened.meta
+      child.type = `${closing.type}_close`
     }
   }
 }
@@ -293,7 +368,7 @@ export function createTokenizer(flavor: Markup) {
     // Plain text has no highlights, and `a == b` is just what it says.
     md.inline.ruler.before('emphasis', 'notaboek_highlight', highlightTokenize)
     md.inline.ruler2.before('emphasis', 'notaboek_highlight', highlightPostProcess)
-    md.core.ruler.after('inline', 'notaboek_html_highlights', htmlHighlights)
+    md.core.ruler.after('inline', 'notaboek_html_marks', htmlMarks)
   }
 
   md.core.ruler.after('block', 'notaboek_blocks', blockRule)

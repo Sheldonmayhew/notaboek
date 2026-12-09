@@ -2,6 +2,10 @@ import type { Editor } from '@tiptap/core'
 import { useEditorState } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
 import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
+  Baseline,
   Bold,
   Check,
   ChevronDown,
@@ -11,12 +15,15 @@ import {
   Italic,
   Link2,
   Strikethrough,
+  Underline,
   X,
   type LucideIcon
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { Popover } from '../components/Popover'
+import { alignableAt, alignmentAt, type BlockAlignment } from './BlockAlign'
 import { activeBlockTitle, convertSelection, convertibleBlocks } from './blockTypes'
+import { TEXT_COLORS, removeTextColor, setTextColor, type TextColor } from './TextColor'
 import {
   HIGHLIGHTS,
   chooseHighlighter,
@@ -134,6 +141,134 @@ function HighlighterButton({ editor, active }: HighlighterProps) {
   )
 }
 
+interface TextColorProps {
+  editor: Editor
+  // The colour of the text under the selection, if it has one.
+  active: string | null
+}
+
+function TextColorButton({ editor, active }: TextColorProps) {
+  const [open, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+
+  const pick = (color: TextColor | null) => {
+    if (color) setTextColor(editor, color)
+    else removeTextColor(editor)
+    setOpen(false)
+  }
+
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className="toolbar-button toolbar-text-color"
+        data-active={active !== null}
+        title="Text colour"
+        aria-label="Text colour"
+        aria-expanded={open}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => setOpen((shown) => !shown)}
+      >
+        <Baseline size={16} strokeWidth={2.25} />
+        <span className="text-color-ink" data-text-color={active ?? undefined} />
+      </button>
+      {open && button.current && (
+        <Popover anchor={button.current} takeFocus={false} className="highlight-menu" onClose={() => setOpen(false)}>
+          <div className="menu-label">Text colour</div>
+          <div className="text-color-swatches">
+            {TEXT_COLORS.map((color) => (
+              <button
+                key={color.id}
+                type="button"
+                className="text-color-swatch"
+                data-text-color={color.id}
+                data-active={active === color.id}
+                title={color.label}
+                aria-label={`${color.label} text`}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => pick(color.id)}
+              >
+                A
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="menu-item"
+            disabled={active === null}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => pick(null)}
+          >
+            <Eraser size={18} strokeWidth={1.75} />
+            <span className="menu-item-title">Default colour</span>
+          </button>
+        </Popover>
+      )}
+    </>
+  )
+}
+
+const ALIGNMENTS: Array<{ id: BlockAlignment; label: string; icon: LucideIcon }> = [
+  { id: 'left', label: 'Align left', icon: AlignLeft },
+  { id: 'center', label: 'Align centre', icon: AlignCenter },
+  { id: 'right', label: 'Align right', icon: AlignRight }
+]
+
+interface AlignProps {
+  editor: Editor
+  active: BlockAlignment
+}
+
+function AlignButton({ editor, active }: AlignProps) {
+  const [open, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  const current = ALIGNMENTS.find((alignment) => alignment.id === active) ?? ALIGNMENTS[0]
+  const Icon = current.icon
+
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className="toolbar-button toolbar-align"
+        data-active={active !== 'left'}
+        title="Alignment"
+        aria-label="Alignment"
+        aria-expanded={open}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => setOpen((shown) => !shown)}
+      >
+        <Icon size={16} strokeWidth={2.25} />
+        <ChevronDown size={13} strokeWidth={2.25} />
+      </button>
+      {open && button.current && (
+        <Popover anchor={button.current} takeFocus={false} onClose={() => setOpen(false)}>
+          {ALIGNMENTS.map((alignment) => {
+            const ItemIcon = alignment.icon
+            return (
+              <button
+                key={alignment.id}
+                type="button"
+                className="menu-item"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  editor.chain().focus().setBlockAlign(alignment.id).run()
+                  setOpen(false)
+                }}
+              >
+                <ItemIcon size={18} strokeWidth={1.75} />
+                <span className="menu-item-title">{alignment.label}</span>
+                {active === alignment.id && <Check size={15} className="menu-item-check" />}
+              </button>
+            )
+          })}
+        </Popover>
+      )}
+    </>
+  )
+}
+
 interface BubbleToolbarProps {
   editor: Editor
   // A .txt file can't hold bold, links and so on, so only blocks are offered.
@@ -153,7 +288,10 @@ export function BubbleToolbar({ editor, plainText }: BubbleToolbarProps) {
     selector: ({ editor: current }) => ({
       bold: current.isActive('bold'),
       italic: current.isActive('italic'),
+      underline: current.isActive('underline'),
       strike: current.isActive('strike'),
+      textColor: current.isActive('textColor') ? (current.getAttributes('textColor').color as string) : null,
+      align: alignableAt(current.state) ? alignmentAt(current.state) : null,
       code: current.isActive('code'),
       highlight: current.isActive('highlight') ? (current.getAttributes('highlight').color as string) : null,
       link: current.isActive('link'),
@@ -287,11 +425,18 @@ export function BubbleToolbar({ editor, plainText }: BubbleToolbarProps) {
                 onClick={() => editor.chain().focus().toggleItalic().run()}
               />
               <MarkButton
+                icon={Underline}
+                label="Underline (Ctrl+U)"
+                active={state.underline}
+                onClick={() => editor.chain().focus().toggleUnderline().run()}
+              />
+              <MarkButton
                 icon={Strikethrough}
                 label="Strikethrough (Ctrl+Shift+S)"
                 active={state.strike}
                 onClick={() => editor.chain().focus().toggleStrike().run()}
               />
+              <TextColorButton editor={editor} active={state.textColor} />
               <HighlighterButton editor={editor} active={state.highlight} />
               <MarkButton
                 icon={Code}
@@ -300,6 +445,12 @@ export function BubbleToolbar({ editor, plainText }: BubbleToolbarProps) {
                 onClick={() => editor.chain().focus().toggleCode().run()}
               />
               <MarkButton icon={Link2} label="Link (Ctrl+K)" active={state.link} onClick={startLink} />
+              {state.align && (
+                <>
+                  <span className="toolbar-divider" />
+                  <AlignButton editor={editor} active={state.align} />
+                </>
+              )}
             </>
           )}
         </>

@@ -298,6 +298,8 @@ try {
     await page.keyboard.type('after')
     assert.equal(await editor.locator('> p', { hasText: 'after' }).count(), 1, 'left the callout')
     await editor.locator('.callout-icon').click()
+    await page.getByRole('button', { name: 'Green callout' }).click()
+    await page.keyboard.press('Escape')
     await saved()
     assert.ok((await untilFile('Call.md', (t) => t.includes('[!TIP]'))).startsWith('> [!TIP]\n> Hello'))
     await editor.locator('.callout p').first().click()

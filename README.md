@@ -49,11 +49,14 @@ Installed copies find the new version through `latest.yml`, so a release without
 - **Find in page:** `Ctrl+F` highlights every match, including across bold text and links, and works in source view too
 - **Search across files:** the box at the top of the sidebar, or `Ctrl+Shift+F`, looks through every page in the open folder. Clicking a result opens the page at that match
 - **Images:** type `/image` to pick one, paste a screenshot, or drag one onto the page. An image from outside the folder is copied beside the page, and the page links to it with a relative path
-- **Blocks:** headings, bulleted, numbered and to-do lists, quotes, callouts, code with syntax highlighting, dividers, tables and images
+- **Blocks:** headings 1 to 4, bulleted, numbered and to-do lists, quotes, callouts, code with syntax highlighting, dividers, tables and images
+- **Callouts:** click a callout's icon to change its colour, pick another emoji, type or paste your own (`Win + .`), or remove the icon. The five colours are GitHub's five callout types
 - **Diagrams:** a ` ```mermaid ` code block is drawn as its [Mermaid](https://mermaid.js.org) diagram, and `/diagram` adds one. Click a diagram, or arrow into it, to edit its source, and the drawing follows as you type. The file keeps the plain code block, so GitHub and Obsidian draw it too
 - **Slash menu:** press `/` for every block type, and type to filter
 - **Block handles:** hover to drag a block, turn it into another type, duplicate it or delete it
-- **Selection toolbar:** bold, italic, strikethrough, highlight, inline code and links
+- **Selection toolbar:** bold, italic, underline (`Ctrl+U`), strikethrough, text colour, highlight, inline code and links
+- **Text colour:** the **A** button in the selection toolbar picks gray, brown, orange, yellow, green, blue, purple, pink or red, or goes back to the default. Colours lighten in the dark theme so they stay readable
+- **Alignment:** the toolbar's alignment button sets a paragraph or heading to the left, centre or right
 - **Highlighter:** select text and click the highlighter, or press `Ctrl+Shift+H`, to mark it in the last colour you used. The arrow beside it picks yellow, green, blue, pink or purple, or removes the highlight. Typing `==text==` highlights in yellow too
 - **Markdown shortcuts as you type:** `#`, `-`, `1.`, `[]`, `>`, ` ``` ` and `---`
 - **Page styles:** default, serif and mono fonts, small text, full width, and light, dark or system themes
@@ -117,11 +120,22 @@ Notaboek treats the file on disk as the source of truth.
 - **Unsaved text is never dropped quietly.** If a save fails, or a conflict is unresolved, Notaboek won't switch pages, and closing the window asks first.
 - **Deleting goes to the Recycle Bin.**
 
-## How highlights are saved
+## How highlights and other formatting are saved
 
 A yellow highlight is written as `==text==`, the Markdown highlight that Obsidian, Typora and many other apps read. Other colours are written as `<mark style="background: #ccf0d1">text</mark>`, which keeps the colour in any app that shows HTML in Markdown. Notaboek also reads `<mark>text</mark>` as a yellow highlight. A `<mark>` it doesn't recognise, such as one with another colour, stays as raw HTML and is saved exactly as written.
 
 Typed `==` that isn't meant as a highlight, such as `a == b`, is left alone, and is escaped as `\==` only where it would otherwise read as one.
+
+Markdown has no way to write the rest, so Notaboek uses HTML that other apps can read:
+
+| Formatting | Saved as | Shown on GitHub |
+| --- | --- | --- |
+| Underline | `<u>text</u>` | Yes |
+| Text colour | `<span style="color: #d0453f">text</span>` | No, GitHub removes the colour but keeps the text |
+| Centred or right-aligned paragraph or heading | the block inside `<div align="center">`, with a blank line on each side | Yes |
+| Callout icon you picked or removed | `<!-- icon: 🚀 -->` or `<!-- icon: none -->` on the callout's first line | Hidden, as a comment |
+
+Alignment only applies to blocks at the top level of the page. Inside a list, quote or table the tag would break the Markdown around it. A `.txt` file keeps the plain text and drops this formatting.
 
 ## Which files open
 

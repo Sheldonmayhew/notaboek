@@ -3,6 +3,7 @@ import type { Token } from 'markdown-it'
 import { MarkdownParser, MarkdownSerializer, defaultMarkdownSerializer } from 'prosemirror-markdown'
 import type { MarkdownSerializerState } from 'prosemirror-markdown'
 import { DEFAULT_HIGHLIGHT, highlightHex } from '../editor/Highlight'
+import { TEXT_COLORS, textColorHex, type TextColor } from '../editor/TextColor'
 import { schema } from './schema'
 import { createTokenizer, type Markup } from './tokenizer'
 
@@ -34,7 +35,10 @@ const bulletAttrs = (token: Token, tokens: Token[], index: number) => ({
 
 const parserTokens = {
   blockquote: { block: 'blockquote' },
-  paragraph: { block: 'paragraph', getAttrs: (token: Token) => ({ piece: token.meta?.piece ?? null }) },
+  paragraph: {
+    block: 'paragraph',
+    getAttrs: (token: Token) => ({ piece: token.meta?.piece ?? null, align: token.meta?.align ?? null })
+  },
   list_item: { block: 'listItem' },
   bullet_list: { block: 'bulletList', getAttrs: bulletAttrs },
   ordered_list: {
@@ -45,7 +49,10 @@ const parserTokens = {
       tight: listIsTight(tokens, index)
     })
   },
-  heading: { block: 'heading', getAttrs: (token: Token) => ({ level: Number(token.tag.slice(1)) }) },
+  heading: {
+    block: 'heading',
+    getAttrs: (token: Token) => ({ level: Number(token.tag.slice(1)), align: token.meta?.align ?? null })
+  },
   code_block: { block: 'codeBlock', noCloseToken: true },
   fence: {
     block: 'codeBlock',
@@ -69,6 +76,8 @@ const parserTokens = {
   em: { mark: 'italic' },
   strong: { mark: 'bold' },
   s: { mark: 'strike' },
+  underline: { mark: 'underline' },
+  text_color: { mark: 'textColor', getAttrs: (token: Token) => ({ color: token.meta?.color ?? TEXT_COLORS[0].id }) },
   highlight: { mark: 'highlight', getAttrs: (token: Token) => ({ color: token.meta?.color ?? DEFAULT_HIGHLIGHT }) },
   link: {
     mark: 'link',
@@ -83,7 +92,7 @@ const parserTokens = {
     block: 'taskItem',
     getAttrs: (token: Token) => ({ checked: token.meta?.checked === true })
   },
-  callout: { block: 'callout', getAttrs: (token: Token) => ({ kind: token.meta?.kind }) },
+  callout: { block: 'callout', getAttrs: (token: Token) => ({ kind: token.meta?.kind, icon: token.meta?.icon ?? null }) },
   table: { block: 'table' },
   thead: { ignore: true },
   tbody: { ignore: true },
@@ -137,6 +146,19 @@ const noMark = { open: '', close: '', mixable: true }
 
 const isLinked = (node: PMNode) => node.marks.some((mark) => mark.type.name === 'link')
 
+// Markdown has no alignment, so an aligned block is wrapped the way GitHub
+// READMEs do it. Only blocks at the top of the page are, which is all the
+// editor aligns: a <div> inside a list or quote would end it.
+const alignOf = (node: PMNode, parent: PMNode) =>
+  parent.type.name === 'doc' ? ((node.attrs.align as string | null) ?? null) : null
+
+function writeAligned(state: MarkdownSerializerState, node: PMNode, align: string | null, render: () => void): void {
+  if (align) state.write(`<div align="${align}">\n\n`)
+  render()
+  if (align) state.write('\n\n</div>')
+  state.closeBlock(node)
+}
+
 interface SerializerOptions {
   escape: boolean
   literalBreaks: boolean
@@ -145,7 +167,9 @@ interface SerializerOptions {
 function tableCellText(cell: PMNode, serializer: MarkdownSerializer): string {
   const lines: string[] = []
   cell.forEach((block) => {
-    const doc = block.type.schema.topNodeType.create(null, [block])
+    // Alignment belongs to the column here, and a <div> would break the table.
+    const plain = block.attrs.align ? block.type.create({ ...block.attrs, align: null }, block.content) : block
+    const doc = block.type.schema.topNodeType.create(null, [plain])
     lines.push(serializer.serialize(doc).trim())
   })
   return lines
@@ -173,6 +197,9 @@ function createSerializer({ escape, literalBreaks }: SerializerOptions): Markdow
       callout(state, node) {
         state.wrapBlock('> ', null, node, () => {
           state.write(`[!${node.attrs.kind}]\n`)
+          // GitHub hides the comment and still shows the callout.
+          const { icon } = node.attrs
+          if (icon !== null && !literalBreaks) state.write(`<!-- icon: ${icon || 'none'} -->\n`)
           state.renderContent(node)
         })
       },
@@ -197,10 +224,11 @@ function createSerializer({ escape, literalBreaks }: SerializerOptions): Markdow
       rawInline(state, node) {
         state.write(node.attrs.html)
       },
-      heading(state, node) {
-        state.write(`${state.repeat('#', node.attrs.level)} `)
-        state.renderInline(node, false)
-        state.closeBlock(node)
+      heading(state, node, parent) {
+        writeAligned(state, node, literalBreaks ? null : alignOf(node, parent), () => {
+          state.write(`${state.repeat('#', node.attrs.level)} `)
+          state.renderInline(node, false)
+        })
       },
       horizontalRule(state, node, parent) {
         // `- ---` reads as a divider rather than a list item holding one.
@@ -225,9 +253,8 @@ function createSerializer({ escape, literalBreaks }: SerializerOptions): Markdow
       },
       listItem: renderListItem,
       taskItem: renderListItem,
-      paragraph(state, node) {
-        state.renderInline(node)
-        state.closeBlock(node)
+      paragraph(state, node, parent) {
+        writeAligned(state, node, literalBreaks ? null : alignOf(node, parent), () => state.renderInline(node))
       },
       image(state, node) {
         const alt = (node.attrs.alt ?? '').replace(/[[\]]/g, '\\$&')
@@ -282,6 +309,14 @@ function createSerializer({ escape, literalBreaks }: SerializerOptions): Markdow
       italic: literalBreaks ? noMark : { open: '*', close: '*', mixable: true, expelEnclosingWhitespace: true },
       bold: literalBreaks ? noMark : { open: '**', close: '**', mixable: true, expelEnclosingWhitespace: true },
       strike: literalBreaks ? noMark : { open: '~~', close: '~~', mixable: true, expelEnclosingWhitespace: true },
+      // Markdown has no underline or text colour. HTML carries both to other apps.
+      underline: literalBreaks ? noMark : { open: '<u>', close: '</u>', mixable: true, expelEnclosingWhitespace: true },
+      textColor: literalBreaks ? noMark : {
+        open: (_state, mark) => `<span style="color: ${textColorHex(mark.attrs.color as TextColor)}">`,
+        close: '</span>',
+        mixable: true,
+        expelEnclosingWhitespace: true
+      },
       highlight: literalBreaks ? noMark : {
         open: (_state, mark) =>
           mark.attrs.color === DEFAULT_HIGHLIGHT ? '==' : `<mark style="background: ${highlightHex(mark.attrs.color)}">`,

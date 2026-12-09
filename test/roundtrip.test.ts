@@ -490,3 +490,117 @@ describe('highlights', () => {
     expect(serializeBlock(highlighted('b', 'green'), 'txt')).toBe('b')
   })
 })
+
+describe('underline and text colour', () => {
+  const marked = (text: string, ...marks: Array<[string, Record<string, unknown>?]>) =>
+    schema.node('paragraph', null, [schema.text(text, marks.map(([name, attrs]) => schema.mark(name, attrs)))])
+  const sameAfterSave = (node: PMNode) =>
+    expect(parseMarkup(serializeBlock(node, 'md'), 'md').doc.child(0).toJSON()).toEqual(node.toJSON())
+
+  it('writes underline as <u> and reads it back', () => {
+    expect(serializeBlock(marked('b', ['underline']), 'md')).toBe('<u>b</u>')
+    sameAfterSave(marked('some words', ['underline']))
+    sameAfterSave(marked('both', ['bold'], ['underline']))
+  })
+
+  it('writes text colour as a span with its hex and reads every colour back', () => {
+    expect(serializeBlock(marked('b', ['textColor', { color: 'red' }]), 'md')).toBe(
+      '<span style="color: #d0453f">b</span>'
+    )
+    for (const color of ['gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red']) {
+      sameAfterSave(marked('some words', ['textColor', { color }]))
+    }
+    sameAfterSave(marked('all', ['underline'], ['textColor', { color: 'blue' }], ['highlight', { color: 'pink' }]))
+  })
+
+  it('leaves spans it cannot show as raw HTML', () => {
+    const paragraph = parseMarkup('<span style="color: #123456">b</span> <span class="x">c</span>', 'md').doc.child(0)
+    const kinds: string[] = []
+    paragraph.forEach((node) => kinds.push(node.type.name))
+    expect(kinds).toEqual(['rawInline', 'text', 'rawInline', 'text', 'rawInline', 'text', 'rawInline'])
+  })
+
+  it('writes neither in a .txt file', () => {
+    expect(serializeBlock(marked('b', ['underline'], ['textColor', { color: 'red' }]), 'txt')).toBe('b')
+  })
+
+  it('escapes a typed <u> so it stays text', () => {
+    const node = schema.node('paragraph', null, [schema.text('<u>not underlined</u>')])
+    sameAfterSave(node)
+  })
+})
+
+describe('aligned blocks', () => {
+  const aligned = (type: 'paragraph' | 'heading', align: string, extra: Record<string, unknown> = {}) =>
+    schema.node(type, { ...extra, align }, [schema.text('Centred')])
+
+  it('wraps an aligned paragraph or heading in <div align> and reads it back', () => {
+    expect(serializeBlock(aligned('paragraph', 'center'), 'md')).toBe('<div align="center">\n\nCentred\n\n</div>')
+    expect(serializeBlock(aligned('heading', 'right', { level: 2 }), 'md')).toBe(
+      '<div align="right">\n\n## Centred\n\n</div>'
+    )
+    for (const node of [aligned('paragraph', 'center'), aligned('heading', 'right', { level: 4 })]) {
+      const doc = parseMarkup(serializeBlock(node, 'md'), 'md').doc
+      expect(doc.childCount).toBe(1)
+      expect(doc.child(0).toJSON()).toEqual(node.toJSON())
+    }
+  })
+
+  it('keeps the tags with the block when a neighbour is edited', () => {
+    const text = 'Intro\n\n<div align="center">\n\nMiddle\n\n</div>\n\nEnd\n'
+    const loaded = parseDocument(text, 'md')
+    expect(loaded.doc.childCount).toBe(3)
+    expect(loaded.doc.child(1).attrs.align).toBe('center')
+    const edited = editBlock(loaded.doc, 2) as PMNode
+    expect(serializeDocument(edited, loaded)).toBe('Intro\n\n<div align="center">\n\nMiddle\n\n</div>\n\nEnd edited\n')
+    const middle = editBlock(loaded.doc, 1) as PMNode
+    expect(serializeDocument(middle, loaded)).toBe(
+      'Intro\n\n<div align="center">\n\nMiddle edited\n\n</div>\n\nEnd\n'
+    )
+  })
+
+  it('leaves a <div> around several blocks, or one without blank lines, as raw HTML', () => {
+    const types = (text: string) => {
+      const names: string[] = []
+      parseMarkup(text, 'md').doc.forEach((node) => names.push(node.type.name))
+      return names
+    }
+    expect(types('<div align="center">\n\nA\n\nB\n\n</div>\n')).toEqual(['rawBlock', 'paragraph', 'paragraph', 'rawBlock'])
+    expect(types('<div align="center">\nA\n</div>\n')).toEqual(['rawBlock'])
+  })
+
+  it('does not align blocks inside lists, quotes or table cells', () => {
+    const inQuote = schema.node('blockquote', null, [aligned('paragraph', 'center')])
+    expect(serializeBlock(inQuote, 'md')).toBe('> Centred')
+    expect(serializeBlock(aligned('paragraph', 'center'), 'txt')).toBe('Centred')
+  })
+})
+
+describe('callout icons', () => {
+  const callout = (icon: string | null, kind = 'TIP') =>
+    schema.node('callout', { kind, icon }, [schema.node('paragraph', null, [schema.text('Hello')])])
+
+  it('writes a chosen or removed icon in a comment GitHub hides', () => {
+    expect(serializeBlock(callout(null), 'md')).toBe('> [!TIP]\n> Hello')
+    expect(serializeBlock(callout('🚀', 'NOTE'), 'md')).toBe('> [!NOTE]\n> <!-- icon: 🚀 -->\n> Hello')
+    expect(serializeBlock(callout(''), 'md')).toBe('> [!TIP]\n> <!-- icon: none -->\n> Hello')
+  })
+
+  it('reads the icon back', () => {
+    for (const node of [callout(null), callout('🚀', 'NOTE'), callout(''), callout('⚠️', 'CAUTION')]) {
+      const doc = parseMarkup(serializeBlock(node, 'md'), 'md').doc
+      expect(doc.childCount).toBe(1)
+      expect(doc.child(0).toJSON()).toEqual(node.toJSON())
+    }
+  })
+
+  it('keeps an icon-only callout a callout', () => {
+    const doc = parseMarkup('> [!TIP]\n> <!-- icon: 🚀 -->\n', 'md').doc
+    expect(doc.child(0).type.name).toBe('callout')
+    expect(doc.child(0).attrs.icon).toBe('🚀')
+  })
+
+  it('writes no icon comment in a .txt file', () => {
+    expect(serializeBlock(callout('🚀'), 'txt')).toBe('> [!TIP]\n> Hello')
+  })
+})

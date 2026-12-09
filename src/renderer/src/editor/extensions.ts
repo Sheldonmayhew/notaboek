@@ -95,6 +95,7 @@ const PlainTextKeys = Extension.create({
     return {
       'Mod-b': ignore,
       'Mod-i': ignore,
+      'Mod-u': ignore,
       'Mod-e': ignore,
       'Mod-Shift-s': ignore,
       'Mod-Shift-x': ignore,

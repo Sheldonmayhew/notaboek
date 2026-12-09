@@ -156,7 +156,7 @@ try {
     assert.ok((await page.locator('.slash-menu .menu-item').count()) >= 10)
     await page.keyboard.type('head')
     await wait(100)
-    assert.equal(await page.locator('.slash-menu .menu-item').count(), 3)
+    assert.equal(await page.locator('.slash-menu .menu-item').count(), 4)
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
     await page.keyboard.type('Made from the menu')
