@@ -920,6 +920,41 @@ try {
     assert.equal(text, '---\ntitle: Report\n---\n\n```{r, echo=FALSE}\nsummary(cars)\nplot(cars)\n```\n')
   })
 
+  await check('a mermaid block draws as a diagram and edits as its source', async () => {
+    const flowPath = path.join(workspace, 'Flowchart.md')
+    const source = '# Flowchart\n\nAbove.\n\n```mermaid\nflowchart LR\n  A[Idea] --> B[Done]\n```\n\nBelow.\n'
+    await makePage(flowPath, source)
+    await openInTree('Flowchart')
+    const block = editor.locator('.mermaid-block')
+    await block.locator('.mermaid-light svg').waitFor({ timeout: 10000 })
+    assert.equal(await block.locator('pre').isVisible(), false, 'the source is hidden')
+    await shot('16-mermaid')
+    await block.locator('.mermaid-preview').click()
+    await block.locator('pre').waitFor({ state: 'visible' })
+    await page.keyboard.type('\n  B --> C[Shared]')
+    await page.waitForFunction(
+      () => document.querySelector('.tab-view:not([hidden]) .mermaid-light svg')?.textContent.includes('Shared'),
+      null,
+      { timeout: 5000 }
+    )
+    await saved()
+    const text = await waitForFile(flowPath, (t) => t.includes('Shared'))
+    assert.equal(text, source.replace('B[Done]\n', 'B[Done]\n  B --> C[Shared]\n'))
+    await editor.locator('p', { hasText: 'Below.' }).click()
+    await block.locator('pre').waitFor({ state: 'hidden' })
+
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('/diagram')
+    await page.locator('.slash-menu').waitFor()
+    await page.keyboard.press('Enter')
+    await block.nth(1).locator('.mermaid-light svg').waitFor({ timeout: 5000 })
+    assert.equal(await block.nth(1).locator('pre').isVisible(), true, 'a new diagram opens on its source')
+    await saved()
+    const added = await waitForFile(flowPath, (t) => t.includes('Draft'))
+    assert.ok(added.endsWith('Below.\n\n```mermaid\nflowchart LR\n  A[Idea] --> B[Draft] --> C[Done]\n```\n'), added)
+  })
+
   await check('a PDF opens, and highlights and circles are saved into it', async () => {
     const pdfPath = path.join(workspace, 'Brochure.pdf')
     const made = await PDFDocument.create()

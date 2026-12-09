@@ -501,6 +501,99 @@
   white-space: pre;
 }
 
+/* Mermaid diagrams. The source shows only while it's being edited, or when
+   there's no drawing to stand in for it. */
+
+.page-content .mermaid-block {
+  margin: 6px 0;
+}
+
+.page-content .mermaid-block > pre {
+  margin: 0;
+}
+
+.page-content .mermaid-block:not(.mermaid-editing):is([data-state='ready'], [data-state='pending']) > pre {
+  display: none;
+}
+
+.mermaid-preview {
+  align-items: center;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  user-select: none;
+}
+
+.mermaid-preview:hover,
+.mermaid-editing .mermaid-preview {
+  background: var(--hover);
+}
+
+.mermaid-block[data-state='empty'] .mermaid-preview {
+  display: none;
+}
+
+.mermaid-block[data-state='pending'] .mermaid-preview::after {
+  color: var(--text-3);
+  content: 'Drawing diagram…';
+  font-size: 13px;
+}
+
+.mermaid-light,
+.mermaid-dark {
+  display: flex;
+  justify-content: center;
+  overflow-wrap: normal;
+  width: 100%;
+}
+
+/* Mermaid sizes its labels off the page, so the page's own paragraph spacing
+   would make them overflow their boxes. */
+.page-content .mermaid-preview p {
+  min-height: 0;
+  padding: 0;
+}
+
+.mermaid-light:empty,
+.mermaid-dark {
+  display: none;
+}
+
+.mermaid-preview svg {
+  height: auto;
+  max-width: 100%;
+}
+
+.mermaid-block[data-state='stale'] :is(.mermaid-light, .mermaid-dark) {
+  opacity: 0.4;
+}
+
+.mermaid-error {
+  align-self: stretch;
+  color: var(--danger);
+  display: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.mermaid-block:is([data-state='error'], [data-state='stale']) .mermaid-error {
+  display: block;
+}
+
+@media screen {
+  :root[data-theme='dark'] .mermaid-preview.has-dark .mermaid-light {
+    display: none;
+  }
+
+  :root[data-theme='dark'] .mermaid-preview.has-dark .mermaid-dark {
+    display: flex;
+  }
+}
+
 .page-content .raw-block {
   border: 1px dashed var(--border-strong);
 }
@@ -926,6 +1019,14 @@
     white-space: pre-wrap;
   }
 
+  .page-content .mermaid-block[data-state='ready'] > pre {
+    display: none;
+  }
+
+  .mermaid-preview {
+    background: none !important;
+  }
+
   .page-content h1,
   .page-content h2,
   .page-content h3,
@@ -938,6 +1039,7 @@
 
   .page-content img,
   .page-content tr,
+  .page-content .mermaid-block,
   .page-content .callout,
   .page-content blockquote {
     break-inside: avoid;

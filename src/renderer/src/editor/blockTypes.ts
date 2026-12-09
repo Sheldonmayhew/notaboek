@@ -15,9 +15,12 @@ import {
   Quote,
   Table,
   Type,
+  Workflow,
   type LucideIcon
 } from 'lucide-react'
 import { editorFlavor } from './pageFlavor'
+
+const DIAGRAM_STARTER = 'flowchart LR\n  A[Idea] --> B[Draft] --> C[Done]'
 
 export interface BlockType {
   id: string
@@ -129,6 +132,20 @@ export const BLOCK_TYPES: BlockType[] = [
     apply: (chain) => chain.setCodeBlock(),
     isActive: (editor) => editor.isActive('codeBlock'),
     convertible: true
+  },
+  {
+    id: 'diagram',
+    title: 'Diagram',
+    keywords: 'mermaid flowchart chart graph sequence',
+    icon: Workflow,
+    // Lands at the end of the new block's source, which shows it.
+    apply: (chain) =>
+      chain.insertContent({
+        type: 'codeBlock',
+        attrs: { language: 'mermaid' },
+        content: [{ type: 'text', text: DIAGRAM_STARTER }]
+      }),
+    convertible: false
   },
   {
     id: 'divider',

@@ -19,6 +19,8 @@ export const MARKDOWN: Record<string, string> = {
   frontmatterOnly: '---\ntitle: Hello\n---\n',
   codeFences: '```ts\nconst a = 1\n```\n\n~~~python title="x"\nprint(1)\n~~~\n\n    indented code\n',
   fenceWithFence: '````md\n```js\nx\n```\n````\n',
+  mermaid:
+    '```mermaid\nflowchart LR\n  A[Idea] --> B{Ready?}\n  B -->|Yes| C["Ship it"]\n```\n\n- list\n\n  ```Mermaid\n  pie\n    "a" : 1\n  ```\n',
   html: '<div align="center">\n  <img src="a.png">\n</div>\n\nText with <kbd>Ctrl</kbd> keys.\n\n<!-- a comment -->\n',
   referenceLinks:
     'See [the docs][docs] and [more].\n\n[docs]: https://example.com/docs "Docs"\n[more]: https://example.com\n',

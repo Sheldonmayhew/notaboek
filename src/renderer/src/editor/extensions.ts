@@ -4,6 +4,7 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 import { Plugin, Selection, TextSelection } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { FindInPage } from './FindInPage'
+import { MermaidDiagrams } from './Mermaid'
 import { schemaExtensions, tableSchemaExtensions } from './schemaExtensions'
 import { SlashCommand } from './SlashCommand'
 import { MarkdownTableShape } from './tableActions'
@@ -198,6 +199,7 @@ export const editorExtensions = [
   MarkdownTableShape,
   QuickTodo,
   FindInPage,
+  MermaidDiagrams,
   // Last, so the slash menu sees Tab and Enter before EditingKeys does.
   SlashCommand
 ]

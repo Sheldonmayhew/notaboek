@@ -10,9 +10,10 @@ import { common, createLowlight } from 'lowlight'
 import { resolveAssetUrl } from './assets'
 import { Callout } from './Callout'
 import { Highlight } from './Highlight'
+import { mermaid } from './mermaidSyntax'
 import { RawBlock, RawInline } from './RawHtml'
 
-const lowlight = createLowlight(common)
+const lowlight = createLowlight({ ...common, mermaid })
 
 const assetDirOf = (editor: Editor): string | null =>
   (editor.storage as unknown as { pageImages?: { dir: string } }).pageImages?.dir ?? null

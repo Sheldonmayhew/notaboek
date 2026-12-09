@@ -50,6 +50,7 @@ Installed copies find the new version through `latest.yml`, so a release without
 - **Search across files:** the box at the top of the sidebar, or `Ctrl+Shift+F`, looks through every page in the open folder. Clicking a result opens the page at that match
 - **Images:** type `/image` to pick one, paste a screenshot, or drag one onto the page. An image from outside the folder is copied beside the page, and the page links to it with a relative path
 - **Blocks:** headings, bulleted, numbered and to-do lists, quotes, callouts, code with syntax highlighting, dividers, tables and images
+- **Diagrams:** a ` ```mermaid ` code block is drawn as its [Mermaid](https://mermaid.js.org) diagram, and `/diagram` adds one. Click a diagram, or arrow into it, to edit its source, and the drawing follows as you type. The file keeps the plain code block, so GitHub and Obsidian draw it too
 - **Slash menu:** press `/` for every block type, and type to filter
 - **Block handles:** hover to drag a block, turn it into another type, duplicate it or delete it
 - **Selection toolbar:** bold, italic, strikethrough, highlight, inline code and links
