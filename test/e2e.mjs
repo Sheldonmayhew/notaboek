@@ -958,19 +958,30 @@ try {
   await check('the placeholder only shows on the empty line holding the caret', async () => {
     await makePage(path.join(workspace, 'Hints.md'), '# Hints\n\nFirst line\n\n- item\n')
     await openInTree('Hints')
-    const hints = () => editor.locator('.is-empty').evaluateAll((nodes) => nodes.map((node) => node.dataset.placeholder))
+    const hintsAre = async (expected) => {
+      let shown
+      for (let attempt = 0; attempt < 20; attempt++) {
+        shown = await editor.locator('.is-empty').evaluateAll((nodes) => nodes.map((node) => node.dataset.placeholder))
+        if (JSON.stringify(shown) === JSON.stringify(expected)) return
+        await wait(50)
+      }
+      const caret = await page.evaluate(() => window.getSelection()?.anchorNode?.parentElement?.closest('li, p, h1')?.outerHTML)
+      assert.deepEqual(shown, expected, `the caret is in ${caret}`)
+    }
     await editor.locator('p', { hasText: 'First line' }).click()
+    await wait(50)
     await page.keyboard.press('End')
     await page.keyboard.press('Enter')
-    assert.deepEqual(await hints(), ["Write something, or press '/' for commands…"])
+    await hintsAre(["Write something, or press '/' for commands…"])
     await page.keyboard.press('ArrowUp')
-    assert.deepEqual(await hints(), [], 'the hint leaves the line the caret left')
+    await hintsAre([])
     await editor.locator('li p', { hasText: 'item' }).click()
+    await wait(50)
     await page.keyboard.press('End')
     await page.keyboard.press('Enter')
-    assert.deepEqual(await hints(), ['List'])
+    await hintsAre(['List'])
     await page.keyboard.press('ArrowUp')
-    assert.deepEqual(await hints(), [])
+    await hintsAre([])
   })
 
   await check('a PDF opens, and highlights and circles are saved into it', async () => {
